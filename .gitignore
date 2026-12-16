@@ -1,0 +1,7 @@
+node_modules
+dist
+test-results
+playwright-report
+.DS_Store
+# Ảnh tham khảo có hình trẻ em, không đưa lên công khai
+docs/
