@@ -115,3 +115,48 @@ test('trang không kết nối được ra ngoài máy', async ({ page }) => {
   for (const url of ['https://odml.pa.googleapis.com/v1/log', 'https://example.com'])
     expect(await page.evaluate((u) => fetch(u, { mode: 'no-cors' }).then(() => 'lọt', () => 'bị chặn'), url)).toBe('bị chặn');
 });
+
+test('hết ván, giơ hai tay thì chơi lại', async ({ page }) => {
+  // Camera giả bằng canvas, khung xương giả; phần còn lại (video, vòng nhận diện, màn hình) là thật
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const c = document.createElement('canvas');
+      c.width = 640;
+      c.height = 480;
+      const g = c.getContext('2d')!;
+      setInterval(() => { g.fillStyle = `hsl(${performance.now() / 10 % 360} 60% 60%)`; g.fillRect(0, 0, 640, 480); }, 33);
+      return c.captureStream(30);
+    };
+  });
+  await page.goto('/?debug=1&fast=4');
+  await page.getByRole('button', { name: /Khó/ }).click();
+  await page.getByRole('button', { name: /Vô tận/ }).click();
+  await page.getByRole('button', { name: 'Chơi nào!' }).click();
+  await page.getByRole('button', { name: 'Sẵn sàng' }).click();
+  await page.getByText('Đứng vào giữa nhé!').waitFor({ timeout: 30_000 });
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__handsUp = false;
+    w.__game.tracker.landmarker = {
+      detectForVideo: () => {
+        const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 1 }));
+        const put = (i: number, x: number, y: number) => Object.assign(lm[i], { x, y });
+        put(0, 0.5, 0.25);
+        put(11, 0.56, 0.4); put(12, 0.44, 0.4);
+        put(23, 0.54, 0.6); put(24, 0.46, 0.6);
+        put(15, 0.6, w.__handsUp ? 0.1 : 0.6); put(16, 0.4, w.__handsUp ? 0.1 : 0.6);
+        return { landmarks: [lm] };
+      },
+    };
+  });
+  await page.getByRole('button', { name: 'Bỏ qua' }).click();
+  await page.getByText('Giơ hai tay lên cao để chơi tiếp').waitFor({ timeout: 60_000 });
+  await page.waitForTimeout(2000);
+  await shot(page, '8-result-camera');
+  // Chưa giơ tay thì không được tự chơi lại
+  await expect(page.getByRole('button', { name: 'Chơi lại' })).toBeVisible();
+  await page.evaluate(() => { (window as any).__handsUp = true; });
+  await expect(page.getByText('Đứng vào giữa nhé!')).toBeVisible({ timeout: 5000 });
+  await page.evaluate(() => { (window as any).__handsUp = false; });
+  await page.locator('.hud').waitFor({ timeout: 10_000 });
+});

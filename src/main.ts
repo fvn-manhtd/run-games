@@ -408,6 +408,19 @@ async function practice(t: PoseTracker): Promise<boolean> {
   return result;
 }
 
+/**
+ * Khung camera nhỏ ở góc. Màn nào cần nhận diện thì phải chứa thẻ video:
+ * trình duyệt tự tạm dừng video bị gỡ khỏi trang, nhận diện sẽ đứng theo.
+ */
+function addPip(el: HTMLElement, t: PoseTracker) {
+  const pip = html('<div class="pip"></div>');
+  const canvas = document.createElement('canvas');
+  pip.append(t.video, canvas);
+  el.append(pip);
+  void t.video.play();
+  t.setOverlay(canvas);
+}
+
 async function play() {
   const input = tracker ?? keyboard;
   if (!input) return menu();
@@ -421,14 +434,7 @@ async function play() {
   stage3d.load(sim, chars());
   hud.update();
   show(hud.el);
-  if (tracker) {
-    const pip = html('<div class="pip"></div>');
-    const canvas = document.createElement('canvas');
-    pip.append(tracker.video, canvas);
-    hud.el.append(pip);
-    void tracker.video.play();
-    tracker.setOverlay(canvas);
-  }
+  if (tracker) addPip(hud.el, tracker);
   if (!(await countdown(r))) return;
   for (let i = 0; i < sim.players.length; i++) input.command(i); // bỏ cú nhảy trong lúc đếm
   r.paused = false;
@@ -512,6 +518,7 @@ async function finishRun(r: Run) {
     if (run !== r) return;
   }
   const answer = ask(body);
+  if (tracker) addPip(ui.firstElementChild as HTMLElement, tracker);
   const shownAt = performance.now();
   const hands = new Promise<string>((resolve) => {
     onFrame = (now) => {
